@@ -66,6 +66,73 @@ class AllChatsTest {
     }
 
     @Test
+    fun theMarksInATitleSayWhichGroupItsChatIsIn() {
+        val groups = listOf(
+            "✋ Plan" to StatusGroup.NeedsYou,
+            "⏳ Plan" to StatusGroup.Running,
+            "✅ Plan" to StatusGroup.Finished,
+            "⚠️ Plan" to StatusGroup.Stopped,
+            // What it waits on somebody else for comes after what is still to do here.
+            "⏱️ Plan" to StatusGroup.WaitingOnOthers,
+            "⏱️✅ Plan" to StatusGroup.WaitingOnOthers,
+            "⏱️✋ Plan" to StatusGroup.NeedsYou,
+            "⏱️⏳ Plan" to StatusGroup.Running,
+            // The emoji are also written without the character that colors them, in any order and with spaces between them.
+            "⚠ Plan" to StatusGroup.Stopped,
+            " 🔁 ⏱ ✅ Plan" to StatusGroup.WaitingOnOthers,
+            "🔺🐌🔁💻✋ Plan" to StatusGroup.NeedsYou,
+            // The status comes once. What is after it is the title's own.
+            "✅⚠️ Plan" to StatusGroup.Finished,
+            // Marks that say nothing of the status, and emoji that are no marks.
+            "🔺 Plan" to null,
+            "🚀 ✅ Plan" to null,
+            "Plan ✅" to null,
+            "⏱️" to StatusGroup.WaitingOnOthers,
+            "" to null,
+        )
+        assertEquals(groups, groups.map { (title, _) -> title to chat("a", title = title).marked })
+        assertNull(OwnedChat(ChatOwner(url, home), SessionListFilter.Chats, SessionSummary("untitled")).marked)
+    }
+
+    @Test
+    fun aMarkCountsMoreThanATurnThatRunsButNotMoreThanAnOpenPrompt() {
+        // A scheduled wake runs in a chat that still has a question for the user.
+        assertEquals(StatusGroup.NeedsYou, statusGroup(chat("a", title = "✋ Plan", status = RowStatus(running = true))))
+        assertEquals(StatusGroup.NeedsYou, statusGroup(chat("a", title = "⏳ Plan", status = RowStatus(waiting = Waiting.Approval))))
+        // Without a mark it goes by the live status.
+        assertEquals(StatusGroup.Running, statusGroup(chat("a", title = "🔺 Plan", status = RowStatus(running = true))))
+        assertEquals(StatusGroup.NewReply, statusGroup(chat("a", title = "Plan", status = RowStatus(unread = true))))
+    }
+
+    @Test
+    fun withMarksWhatIsOverAndWhatHasNoneStartFolded() {
+        val marked = listOf("none", "⏱️✅ others", "✅ done", "⚠️ stopped", "⏳ works", "✋ asks").map { chat(it.substringAfter(' '), title = it) } +
+            chat("news", status = RowStatus(unread = true))
+        fun byStatus(chats: List<OwnedChat>) = sectionsOf(chats, ChatGrouping.Status, (now * 1000).toLong(), epochDayOf = utcDay)
+        val sections = byStatus(marked)
+        assertEquals(listOf("asks", "works", "news", "stopped", "done", "others", "none"), sections.map { it.chats.single().session.id })
+        assertEquals(listOf(false, false, false, true, true, true, true), sections.map { it.startsFolded })
+        // Narrowed to a profile without marks nothing is folded: there would be nothing to see.
+        assertEquals(listOf(false, false), byStatus(marked.filter { it.marked == null }).map { it.startsFolded })
+    }
+
+    @Test
+    fun aChatThatIsMarkedAnewTakesItsPlace() {
+        val order = SteadyOrder()
+        val a = chat("a", now - 100, title = "⏳ a")
+        val b = chat("b", now - 200, title = "⏳ b")
+        order.place(listOf(a, b), ChatSort.Recent)
+        val asks = b.copy(session = b.session.copy(title = "✋ b", lastActive = now))
+        assertEquals(listOf("b", "a"), order.place(listOf(a, asks), ChatSort.Recent).ids())
+    }
+
+    @Test
+    fun byTitleTheMarksDontCount() {
+        val chats = listOf("⏳ Zoo", "Bakery", "⏱️✅ apple", "✋ Chat 10", "🔺 Chat 2").map { chat(it, title = it) }
+        assertEquals(listOf("⏱️✅ apple", "Bakery", "🔺 Chat 2", "✋ Chat 10", "⏳ Zoo"), SteadyOrder().place(chats, ChatSort.Title).ids())
+    }
+
+    @Test
     fun byProfileTheOneActiveLastComesFirst() {
         val sections = sectionsOf(
             listOf(chat("h", now - 500), chat("r", now - 100, research), chat("h2", now - 900)),

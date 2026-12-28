@@ -105,16 +105,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
-/** Which groups of the list of all profiles are [folded], and which show all of their chats ([whole]), by id. */
+/** Which groups of the list of all profiles were [turned], folded or opened, and which show all of their chats ([whole]), by id. */
 @Stable
-internal class GroupFolds(folded: Set<String> = emptySet(), whole: Set<String> = emptySet()) {
-    private var folded by mutableStateOf(folded)
+internal class GroupFolds(turned: Set<String> = emptySet(), whole: Set<String> = emptySet()) {
+    private var turned by mutableStateOf(turned)
     private var whole by mutableStateOf(whole)
 
-    fun isFolded(section: ChatSection): Boolean = section.id in folded
+    fun isFolded(section: ChatSection): Boolean = (section.id in turned) != section.startsFolded
 
     fun toggle(section: ChatSection) {
-        folded = if (section.id in folded) folded - section.id else folded + section.id
+        turned = if (section.id in turned) turned - section.id else turned + section.id
     }
 
     fun showWhole(section: ChatSection) {
@@ -126,8 +126,8 @@ internal class GroupFolds(folded: Set<String> = emptySet(), whole: Set<String> =
 
     companion object {
         val Saver = listSaver<GroupFolds, List<String>>(
-            save = { listOf(it.folded.toList(), it.whole.toList()) },
-            restore = { (folded, whole) -> GroupFolds(folded.toSet(), whole.toSet()) },
+            save = { listOf(it.turned.toList(), it.whole.toList()) },
+            restore = { (turned, whole) -> GroupFolds(turned.toSet(), whole.toSet()) },
         )
     }
 }

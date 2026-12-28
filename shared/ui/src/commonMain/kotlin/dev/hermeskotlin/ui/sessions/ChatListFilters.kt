@@ -100,7 +100,8 @@ internal fun chatOrder(sort: ChatSort): Comparator<SessionSummary> {
             ChatSort.Recent -> b.activityAt.orLow().compareTo(a.activityAt.orLow())
             ChatSort.Oldest -> a.activityAt.orHigh().compareTo(b.activityAt.orHigh())
             ChatSort.Created -> b.startedAt.orLow().compareTo(a.startedAt.orLow())
-            ChatSort.Title -> naturalCompare(a.displayTitle.trim(), b.displayTitle.trim())
+            // By what the chats are called, not by the emoji their marks happen to be.
+            ChatSort.Title -> naturalCompare(markedTitle(a.displayTitle).rest, markedTitle(b.displayTitle).rest)
             ChatSort.Messages -> b.messageCount.orLow().compareTo(a.messageCount.orLow())
         }
         if (order == 0) order = b.activityAt.orLow().compareTo(a.activityAt.orLow())

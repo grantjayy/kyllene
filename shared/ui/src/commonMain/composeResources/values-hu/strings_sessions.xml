@@ -561,6 +561,11 @@
     <string name="sessions_group_by_project">Projekt</string>
     <string name="sessions_group_by_date">Dátum</string>
     <string name="sessions_group_nothing_new">Nincs újdonság</string>
+    <string name="sessions_group_working">Dolgozik</string>
+    <string name="sessions_group_stopped">Leállt</string>
+    <string name="sessions_group_finished">Kész</string>
+    <string name="sessions_group_waiting_on_others">Másra vár</string>
+    <string name="sessions_group_no_mark">Jelölés nélkül</string>
     <string name="sessions_no_project">Nincs projekt</string>
     <string name="sessions_show_more_count">További %1$d megjelenítése</string>
     <string name="sessions_show_group">Csevegések mutatása</string>
