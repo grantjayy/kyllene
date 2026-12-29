@@ -53,15 +53,15 @@ data class OwnedChat(
 }
 
 /**
- * The groups of [ChatGrouping.Status], in the order Desktop ranks them in. Only a [mark][markedTitle] in its title puts a
- * chat in one from [Stopped] to [WaitingOnOthers].
+ * The groups of [ChatGrouping.Status], in order: what waits for the user, what there is to look at, then the rest. Only a
+ * [mark][markedTitle] in its title puts a chat in [Finished], [Stopped] or [WaitingOnOthers].
  */
 internal enum class StatusGroup(val label: StringResource) {
     NeedsYou(Res.string.sessions_filter_needs_you),
-    Running(Res.string.sessions_status_running),
+    Finished(Res.string.sessions_group_finished),
     NewReply(Res.string.sessions_status_new_reply),
     Stopped(Res.string.sessions_group_stopped),
-    Finished(Res.string.sessions_group_finished),
+    Running(Res.string.sessions_status_running),
     WaitingOnOthers(Res.string.sessions_group_waiting_on_others),
     NothingNew(Res.string.sessions_group_nothing_new),
 }
@@ -166,13 +166,13 @@ internal fun sectionsOf(
     return when (by) {
         ChatGrouping.Status -> {
             val groups = chats.groupBy { statusGroup(it) }
-            // Marks say of every chat whether there is still something to do, so what is over and what has none start folded.
+            // Marks say of every chat what became of it, so what stopped, waits on others or has none starts folded.
             val marked = chats.any { it.marked != null }
             StatusGroup.entries.mapNotNull { group ->
                 // Nothing comes after the last group, so it isn't cut short.
                 val first = when (group) {
-                    StatusGroup.NeedsYou, StatusGroup.NewReply -> 5
-                    StatusGroup.Running, StatusGroup.Stopped, StatusGroup.Finished, StatusGroup.WaitingOnOthers -> 3
+                    StatusGroup.NeedsYou, StatusGroup.Finished, StatusGroup.NewReply -> 5
+                    StatusGroup.Stopped, StatusGroup.Running, StatusGroup.WaitingOnOthers -> 3
                     StatusGroup.NothingNew -> if (marked) 4 else null
                 }
                 // The last one starts folded only with marks: a group of its own, so that opening it doesn't fold the other.
@@ -186,7 +186,7 @@ internal fun sectionsOf(
                 groups[group]?.let {
                     ChatSection(
                         "status:$id", said(label), it, first,
-                        count = it.size.takeIf { counted }, startsFolded = marked && group > StatusGroup.NewReply,
+                        count = it.size.takeIf { counted }, startsFolded = marked && group in FOLDED,
                     )
                 }
             }
@@ -218,6 +218,9 @@ internal fun sectionsOf(
         }
     }
 }
+
+/** The groups by status that start folded when titles have marks. */
+private val FOLDED = setOf(StatusGroup.Stopped, StatusGroup.WaitingOnOthers, StatusGroup.NothingNew)
 
 internal fun sectionId(day: SessionDateBucket): String = "date:${day.name}"
 

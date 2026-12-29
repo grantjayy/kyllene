@@ -241,14 +241,19 @@ class AllChatsListTest {
     private fun marked(chat: OwnedChat, title: String) = chat.copy(session = chat.session.copy(title = title))
 
     @Test
-    fun withMarksInTheTitlesWhatIsOverIsOneTapAway() {
-        val chats = listOf(marked(chat("asks", 9, home), "✋ Asks"), marked(chat("done", 1, lab), "✅ Done"), chat("plain", 2, lab))
+    fun withMarksInTheTitlesWhatIsFinishedComesAfterWhatNeedsTheUser() {
+        val chats = listOf(
+            marked(chat("asks", 9, home), "✋ Asks"), marked(chat("works", 1, home), "⏳ Works"), marked(chat("done", 3, lab), "✅ Done"),
+            marked(chat("broke", 4, lab), "⚠️ Broke"), chat("plain", 2, lab),
+        )
         list(content = { AllChatsSample(state.copy(chats = chats), now * 1000) }) {
-            onNode(hasText("✋ Asks")).assertIsDisplayed()
-            onNode(hasText("✅ Done")).assertDoesNotExist()
-            onNode(hasText("Chat plain")).assertDoesNotExist()
-            tap(hasText("FINISHED · 1"))
-            onNode(hasText("✅ Done")).assertIsDisplayed()
+            assertEquals(
+                listOf("NEEDS YOU · 1", "✋ Asks", "FINISHED · 1", "✅ Done", "STOPPED · 1", "WORKING · 1", "⏳ Works"),
+                order("WORKING · 1", "⏳ Works", "STOPPED · 1", "⚠️ Broke", "FINISHED · 1", "✅ Done", "NEEDS YOU · 1", "✋ Asks", "Chat plain"),
+            )
+            // What stopped is one tap away.
+            tap(hasText("STOPPED · 1"))
+            onNode(hasText("⚠️ Broke")).assertIsDisplayed()
             onNode(hasText("Chat plain")).assertDoesNotExist()
         }
     }

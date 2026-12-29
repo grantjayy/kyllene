@@ -105,13 +105,13 @@ class AllChatsTest {
     }
 
     @Test
-    fun withMarksWhatIsOverAndWhatHasNoneStartFolded() {
+    fun withMarksWhatStoppedWaitsOnOthersOrHasNoneStartsFolded() {
         val marked = listOf("none", "⏱️✅ others", "✅ done", "⚠️ stopped", "⏳ works", "✋ asks").map { chat(it.substringAfter(' '), title = it) } +
             chat("news", status = RowStatus(unread = true))
         fun byStatus(chats: List<OwnedChat>) = sectionsOf(chats, ChatGrouping.Status, (now * 1000).toLong(), epochDayOf = utcDay)
         val sections = byStatus(marked)
-        assertEquals(listOf("asks", "works", "news", "stopped", "done", "others", "none"), sections.map { it.chats.single().session.id })
-        assertEquals(listOf(false, false, false, true, true, true, true), sections.map { it.startsFolded })
+        assertEquals(listOf("asks", "done", "news", "stopped", "works", "others", "none"), sections.map { it.chats.single().session.id })
+        assertEquals(listOf(false, false, false, true, false, true, true), sections.map { it.startsFolded })
         // Narrowed to a profile without marks nothing is folded: there would be nothing to see.
         assertEquals(listOf(false, false), byStatus(marked.filter { it.marked == null }).map { it.startsFolded })
     }
