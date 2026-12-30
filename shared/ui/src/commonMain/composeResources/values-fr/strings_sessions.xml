@@ -561,6 +561,11 @@
     <string name="sessions_group_by_project">Projet</string>
     <string name="sessions_group_by_date">Date</string>
     <string name="sessions_group_nothing_new">Rien de nouveau</string>
+    <string name="sessions_group_working">En cours</string>
+    <string name="sessions_group_stopped">Arrêtées</string>
+    <string name="sessions_group_finished">Terminées</string>
+    <string name="sessions_group_waiting_on_others">Attendent d’autres personnes</string>
+    <string name="sessions_group_no_mark">Sans marque</string>
     <string name="sessions_no_project">Aucun projet</string>
     <string name="sessions_show_more_count">Afficher %1$d de plus</string>
     <string name="sessions_show_group">Afficher ces conversations</string>

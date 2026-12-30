@@ -238,6 +238,38 @@ class AllChatsListTest {
         assertEquals(second.chats, back.rows(second))
     }
 
+    private fun marked(chat: OwnedChat, title: String) = chat.copy(session = chat.session.copy(title = title))
+
+    @Test
+    fun withMarksInTheTitlesWhatIsFinishedComesAfterWhatNeedsTheUser() {
+        val chats = listOf(
+            marked(chat("asks", 9, home), "✋ Asks"), marked(chat("works", 1, home), "⏳ Works"), marked(chat("done", 3, lab), "✅ Done"),
+            marked(chat("broke", 4, lab), "⚠️ Broke"), chat("plain", 2, lab),
+        )
+        list(content = { AllChatsSample(state.copy(chats = chats), now * 1000) }) {
+            assertEquals(
+                listOf("NEEDS YOU · 1", "✋ Asks", "FINISHED · 1", "✅ Done", "STOPPED · 1", "WORKING · 1", "⏳ Works"),
+                order("WORKING · 1", "⏳ Works", "STOPPED · 1", "⚠️ Broke", "FINISHED · 1", "✅ Done", "NEEDS YOU · 1", "✋ Asks", "Chat plain"),
+            )
+            // What stopped is one tap away.
+            tap(hasText("STOPPED · 1"))
+            onNode(hasText("⚠️ Broke")).assertIsDisplayed()
+            onNode(hasText("Chat plain")).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun openingTheChatsWithoutAMarkDoesntFoldThemWhereNoneHasOne() {
+        val folds = GroupFolds()
+        val plain = chat("plain", 2, lab)
+        fun last(chats: List<OwnedChat>) = sectionsOf(chats, ChatGrouping.Status, now * 1000).last()
+        val withMarks = last(listOf(marked(chat("done", 1, home), "✅ Done"), plain))
+        assertEquals(emptyList(), folds.rows(withMarks))
+        folds.toggle(withMarks)
+        assertEquals(listOf(plain), folds.rows(withMarks))
+        assertEquals(listOf(plain), folds.rows(last(listOf(plain))))
+    }
+
     @Test
     fun anOlderPageThatFailsIsntAskedForOverAndOver() {
         var shown by mutableStateOf(state.copy(canLoadMore = true, rowsRead = 50))

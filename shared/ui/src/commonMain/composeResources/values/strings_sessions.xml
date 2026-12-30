@@ -576,6 +576,11 @@
     <string name="sessions_group_by_project">Project</string>
     <string name="sessions_group_by_date">Date</string>
     <string name="sessions_group_nothing_new">Nothing new</string>
+    <string name="sessions_group_working">Working</string>
+    <string name="sessions_group_stopped">Stopped</string>
+    <string name="sessions_group_finished">Finished</string>
+    <string name="sessions_group_waiting_on_others">Waiting on others</string>
+    <string name="sessions_group_no_mark">No mark</string>
     <string name="sessions_no_project">No project</string>
     <string name="sessions_show_more_count">Show %1$d more</string>
     <string name="sessions_show_group">Show these chats</string>

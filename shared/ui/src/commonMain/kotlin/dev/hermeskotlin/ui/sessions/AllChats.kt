@@ -41,6 +41,9 @@ data class OwnedChat(
     /** The row's key. A profile imported from another's export has chats with the same ids, so an id alone could name two rows. */
     val key: String = "${owner.key}\u001f${session.id}"
 
+    /** The group the marks in its title put it in; null when they say nothing of its status. */
+    internal val marked: StatusGroup? = session.title?.let(::markedTitle)?.group
+
     /** What the row says of where the chat is, less what the [by] grouping says already: its profile and its project. */
     fun place(by: ChatGrouping?): String? {
         val profile = owner.profile.label.takeIf { by != ChatGrouping.Profile }
@@ -49,13 +52,26 @@ data class OwnedChat(
     }
 }
 
-/** The groups of [ChatGrouping.Status], in the order Desktop ranks them in. */
+/**
+ * The groups of [ChatGrouping.Status], in order: what waits for the user, what there is to look at, then the rest. Only a
+ * [mark][markedTitle] in its title puts a chat in [Finished], [Stopped] or [WaitingOnOthers].
+ */
 internal enum class StatusGroup(val label: StringResource) {
     NeedsYou(Res.string.sessions_filter_needs_you),
-    Running(Res.string.sessions_status_running),
+    Finished(Res.string.sessions_group_finished),
     NewReply(Res.string.sessions_status_new_reply),
+    Stopped(Res.string.sessions_group_stopped),
+    Running(Res.string.sessions_status_running),
+    WaitingOnOthers(Res.string.sessions_group_waiting_on_others),
     NothingNew(Res.string.sessions_group_nothing_new),
 }
+
+/**
+ * The group [chat] is in. Its marks know more than the live status does: a turn that a scheduled wake started runs, but the
+ * question the chat asked before still stands. Only an open prompt is newer than they are.
+ */
+internal fun statusGroup(chat: OwnedChat): StatusGroup =
+    chat.marked.takeIf { chat.status?.waiting == null } ?: statusGroup(chat.status)
 
 internal fun statusGroup(status: RowStatus?): StatusGroup = when {
     status?.waiting != null -> StatusGroup.NeedsYou
@@ -83,7 +99,7 @@ internal class SteadyOrder {
      */
     fun place(chats: List<OwnedChat>, sort: ChatSort, settled: (OwnedChat) -> Boolean = { true }): List<OwnedChat> {
         chats.forEach { chat ->
-            val group = statusGroup(chat.status)
+            val group = statusGroup(chat)
             if (places[chat.key]?.group != group || !settled(chat)) places[chat.key] = Place(chat.session, group)
         }
         val order = chatOrder(sort)
@@ -128,6 +144,8 @@ internal data class ChatSection(
     val profile: KnownProfile? = null,
     /** How many it holds; null when there may be more that weren't read yet. */
     val count: Int? = chats.size,
+    /** Its chats show only once it is opened. */
+    val startsFolded: Boolean = false,
 ) {
     /** The chats that show: with [all] every one, else the first few. It never offers to show just one more. */
     fun shown(all: Boolean): List<OwnedChat> = if (all || first == null || chats.size <= first + 1) chats else chats.take(first)
@@ -147,17 +165,30 @@ internal fun sectionsOf(
     val allRead = chats.none { it.owner.profile.name in partlyRead }
     return when (by) {
         ChatGrouping.Status -> {
-            val groups = chats.groupBy { statusGroup(it.status) }
+            val groups = chats.groupBy { statusGroup(it) }
+            // Marks say of every chat what became of it, so what stopped, waits on others or has none starts folded.
+            val marked = chats.any { it.marked != null }
             StatusGroup.entries.mapNotNull { group ->
                 // Nothing comes after the last group, so it isn't cut short.
                 val first = when (group) {
-                    StatusGroup.NeedsYou, StatusGroup.NewReply -> 5
-                    StatusGroup.Running -> 3
-                    StatusGroup.NothingNew -> null
+                    StatusGroup.NeedsYou, StatusGroup.Finished, StatusGroup.NewReply -> 5
+                    StatusGroup.Stopped, StatusGroup.Running, StatusGroup.WaitingOnOthers -> 3
+                    StatusGroup.NothingNew -> if (marked) 4 else null
+                }
+                // The last one starts folded only with marks: a group of its own, so that opening it doesn't fold the other.
+                val (id, label) = when {
+                    marked && group == StatusGroup.Running -> group.name to Res.string.sessions_group_working
+                    marked && group == StatusGroup.NothingNew -> "NoMark" to Res.string.sessions_group_no_mark
+                    else -> group.name to group.label
                 }
                 // What is going on right now is among the newest, which are always read.
                 val counted = allRead || group == StatusGroup.NeedsYou || group == StatusGroup.Running
-                groups[group]?.let { ChatSection("status:${group.name}", said(group.label), it, first, count = it.size.takeIf { counted }) }
+                groups[group]?.let {
+                    ChatSection(
+                        "status:$id", said(label), it, first,
+                        count = it.size.takeIf { counted }, startsFolded = marked && group in FOLDED,
+                    )
+                }
             }
         }
         ChatGrouping.Profile -> chats.groupBy { it.owner.key }.map { (key, own) ->
@@ -187,6 +218,9 @@ internal fun sectionsOf(
         }
     }
 }
+
+/** The groups by status that start folded when titles have marks. */
+private val FOLDED = setOf(StatusGroup.Stopped, StatusGroup.WaitingOnOthers, StatusGroup.NothingNew)
 
 internal fun sectionId(day: SessionDateBucket): String = "date:${day.name}"
 
